@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <meta name="theme-color" content="#1a1a2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Peavalu Päevik">
+  <link rel="manifest" href="manifest.json">
+  <title>Peavalu Päevik</title>
+  <style>
+    :root {
+      --bg:       #0f0f1a;
+      --surface:  #1a1a2e;
+      --panel:    #222240;
+      --border:   #2e2e55;
+      --accent:   #7c6af7;
+      --accent2:  #c084fc;
+      --text:     #e8e6f0;
+      --muted:    #8887a0;
+      --danger:   #f97066;
+      --warn:     #fb923c;
+      --ok:       #4ade80;
+      --r1: #4ade80; --r2: #a3e635; --r3: #facc15;
+      --r4: #fb923c; --r5: #f97066; --r6: #ef4444;
+      --r7: #dc2626; --r8: #b91c1c; --r9: #991b1b; --r10: #7f1d1d;
+      --radius: 14px;
+      --font-body: 'Inter', system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      overscroll-behavior: none;
+    }
+
+    /* ── NAV ── */
+    #nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex; z-index: 100;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .nav-btn {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; gap: 3px;
+      padding: 10px 0; background: none; border: none;
+      color: var(--muted); cursor: pointer; font-size: 10px;
+      font-family: var(--font-body); letter-spacing: .04em;
+      transition: color .15s;
+    }
+    .nav-btn svg { width: 22px; height: 22px; }
+    .nav-btn.active { color: var(--accent); }
+
+    /* ── PAGES ── */
+    .page { display: none; padding: 16px 16px 90px; }
+    .page.active { display: block; }
+
+    /* ── HEADER ── */
+    .page-header {
+      font-size: 22px; font-weight: 700;
+      margin-bottom: 20px; color: var(--text);
+      letter-spacing: -.02em;
+    }
+    .page-header span { color: var(--accent); }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px; margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 11px; text-transform: uppercase;
+      letter-spacing: .1em; color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* ── BUTTONS ── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 8px; padding: 12px 20px; border-radius: 10px;
+      font-family: var(--font-body); font-size: 14px; font-weight: 600;
+      cursor: pointer; border: none; transition: all .15s;
+    }
+    .btn-primary {
+      background: var(--accent); color: #fff; width: 100%;
+    }
+    .btn-primary:active { transform: scale(.97); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-ghost {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    }
+
+    /* ── ADD BUTTON ── */
+    #fab {
+      position: fixed; bottom: 76px; right: 20px;
+      width: 56px; height: 56px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none; color: #fff; font-size: 28px;
+      cursor: pointer; box-shadow: 0 4px 20px rgba(124,106,247,.5);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 90; transition: transform .15s;
+    }
+    #fab:active { transform: scale(.92); }
+
+    /* ── MODAL ── */
+    #modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.7); backdrop-filter: blur(4px);
+      z-index: 200; overflow-y: auto;
+      padding: 20px 16px env(safe-area-inset-bottom, 20px);
+    }
+    #modal-overlay.open { display: flex; align-items: flex-start; justify-content: center; }
+    #modal {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 20px; width: 100%; max-width: 480px;
+      margin: auto;
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px;
+    }
+    .modal-title { font-size: 18px; font-weight: 700; }
+    .close-btn {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: var(--panel); border: 1px solid var(--border);
+      color: var(--text); font-size: 18px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* ── FORM ELEMENTS ── */
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .form-group { margin-bottom: 16px; }
+    select, input[type="text"], input[type="time"], input[type="number"], textarea {
+      width: 100%; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; color: var(--text); font-family: var(--font-body);
+      font-size: 15px; padding: 12px 14px; outline: none;
+      transition: border-color .15s;
+    }
+    select:focus, input:focus, textarea:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 80px; }
+
+    /* ── PAIN SCALE ── */
+    .pain-scale {
+      display: flex; gap: 4px;
+    }
+    .pain-btn {
+      flex: 1; aspect-ratio: 1; border: none; border-radius: 8px;
+      font-weight: 700; font-size: 13px; cursor: pointer;
+      color: #fff; opacity: .45; transition: opacity .15s, transform .1s;
+    }
+    .pain-btn:active { transform: scale(.9); }
+    .pain-btn.selected { opacity: 1; box-shadow: 0 0 0 2px #fff; }
+    .pain-btn[data-v="1"]  { background: var(--r1); }
+    .pain-btn[data-v="2"]  { background: var(--r2); }
+    .pain-btn[data-v="3"]  { background: var(--r3); }
+    .pain-btn[data-v="4"]  { background: var(--r4); }
+    .pain-btn[data-v="5"]  { background: var(--r5); }
+    .pain-btn[data-v="6"]  { background: var(--r6); }
+    .pain-btn[data-v="7"]  { background: var(--r7); }
+    .pain-btn[data-v="8"]  { background: var(--r8); }
+    .pain-btn[data-v="9"]  { background: var(--r9); }
+    .pain-btn[data-v="10"] { background: var(--r10); }
+
+    /* ── CHIP GRIDS ── */
+    .chip-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      padding: 7px 14px; border-radius: 20px;
+      background: var(--panel); border: 1px solid var(--border);
+      font-size: 13px; cursor: pointer; transition: all .15s; user-select: none;
+    }
+    .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* ── LOCATION BODY ── */
+    .head-map {
+      position: relative; width: 120px; height: 140px;
+      margin: 0 auto 8px; cursor: pointer;
+    }
+    .head-map svg { width: 100%; height: 100%; }
+    .head-region {
+      cursor: pointer; opacity: .25; transition: opacity .15s;
+      fill: var(--accent);
+    }
+    .head-region.active { opacity: .85; }
+    .region-labels {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      justify-content: center; margin-top: 4px;
+    }
+    .region-chip {
+      padding: 4px 10px; border-radius: 12px; font-size: 11px;
+      background: var(--panel); border: 1px solid var(--border);
+      cursor: pointer; transition: all .15s;
+    }
+    .region-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* ── LOG ENTRIES ── */
+    .entry-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 16px;
+      margin-bottom: 10px; position: relative; overflow: hidden;
+    }
+    .entry-card::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+      width: 4px;
+    }
+    .entry-meta { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .entry-pain {
+      font-size: 28px; font-weight: 800; line-height: 1;
+      margin-right: 8px;
+    }
+    .entry-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    .entry-type { font-size: 14px; font-weight: 600; }
+    .entry-detail { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .tag {
+      display: inline-block; padding: 2px 8px; border-radius: 8px;
+      background: var(--panel); font-size: 11px; margin: 2px 2px 0 0;
+    }
+    .entry-actions {
+      display: flex; gap: 8px; margin-top: 10px;
+    }
+    .icon-btn {
+      padding: 6px 12px; border-radius: 8px;
+      background: var(--panel); border: 1px solid var(--border);
+      color: var(--muted); font-size: 12px; cursor: pointer;
+    }
+
+    /* ── STATS ── */
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-box {
+      background: var(--panel); border-radius: 12px; padding: 14px;
+      text-align: center;
+    }
+    .stat-num { font-size: 28px; font-weight: 800; color: var(--accent); }
+    .stat-label { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    /* ── MINI CALENDAR ── */
+    .month-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px;
+      margin-top: 8px;
+    }
+    .day-cell {
+      aspect-ratio: 1; border-radius: 6px;
+      background: var(--panel); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10px; position: relative; cursor: default;
+    }
+    .day-cell.has-entry { background: var(--accent); opacity: .8; }
+    .day-cell.today { border: 2px solid var(--accent2); }
+    .day-cell.pain-high { background: var(--danger); opacity: .85; }
+    .day-cell.no-entry { background: var(--ok); opacity: .3; }
+    .day-label { font-size: 10px; color: var(--muted); text-align: center; }
+
+    /* ── CHART ── */
+    #chart-canvas { width: 100%; height: 160px; }
+
+    /* ── EXPORT ── */
+    .export-btn { margin-top: 8px; }
+
+    /* ── EMPTY ── */
+    .empty-state {
+      text-align: center; padding: 48px 20px; color: var(--muted);
+    }
+    .empty-icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-text { font-size: 14px; }
+
+    /* ── DURATION FIELDS ── */
+    .time-row { display: flex; gap: 10px; }
+    .time-row .form-group { flex: 1; }
+
+    /* ── TOGGLE SWITCH ── */
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 2px 0; margin-bottom: 14px;
+    }
+    .toggle-label { font-size: 14px; }
+    .switch {
+      position: relative; width: 44px; height: 26px;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 13px; cursor: pointer;
+      transition: background .2s;
+    }
+    .slider::before {
+      content: ''; position: absolute;
+      width: 20px; height: 20px; left: 2px; top: 2px;
+      background: var(--muted); border-radius: 50%; transition: all .2s;
+    }
+    input:checked + .slider { background: var(--accent); border-color: var(--accent); }
+    input:checked + .slider::before { transform: translateX(18px); background: #fff; }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<!-- FAB -->
+<button id="fab" onclick="openModal()" aria-label="Lisa kirje">
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+  </svg>
+</button>
+
+<!-- BOTTOM NAV -->
+<nav id="nav">
+  <button class="nav-btn active" onclick="showPage('log')" id="nav-log">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+    Päevik
+  </button>
+  <button class="nav-btn" onclick="showPage('stats')" id="nav-stats">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    Analüüs
+  </button>
+  <button class="nav-btn" onclick="showPage('calendar')" id="nav-calendar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    Kalender
+  </button>
+  <button class="nav-btn" onclick="showPage('settings')" id="nav-settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    Seaded
+  </button>
+</nav>
+
+<!-- ══════════════════════ LOG PAGE ══════════════════════ -->
+<div id="page-log" class="page active">
+  <div class="page-header">Peavalu <span>Päevik</span></div>
+  <div id="entries-list">
+    <div class="empty-state">
+      <div class="empty-icon">🧠</div>
+      <div class="empty-text">Kirjeid pole veel.<br>Vajuta + et lisada esimene.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ STATS PAGE ══════════════════════ -->
+<div id="page-stats" class="page">
+  <div class="page-header">Analüüs</div>
+  <div class="stat-grid" id="stat-grid">
+    <div class="stat-box"><div class="stat-num" id="s-total">0</div><div class="stat-label">Kokku kirjet</div></div>
+    <div class="stat-box"><div class="stat-num" id="s-month">0</div><div class="stat-label">Sel kuul</div></div>
+    <div class="stat-box"><div class="stat-num" id="s-avg">–</div><div class="stat-label">Keskmine valu</div></div>
+    <div class="stat-box"><div class="stat-num" id="s-max">–</div><div class="stat-label">Tugevaim</div></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="card-title">Valu viimased 30 päeva</div>
+    <canvas id="chart-canvas"></canvas>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Levinumad päästikud</div>
+    <div id="trigger-stats" class="chip-grid"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Levinumad sümptomid</div>
+    <div id="symptom-stats" class="chip-grid"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Tõhusaim ravim</div>
+    <div id="med-stats"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════ CALENDAR PAGE ══════════════════════ -->
+<div id="page-calendar" class="page">
+  <div class="page-header">Kalender</div>
+  <div class="card">
+    <div id="cal-nav" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <button class="icon-btn" onclick="calMove(-1)">←</button>
+      <div id="cal-title" style="font-weight:700"></div>
+      <button class="icon-btn" onclick="calMove(1)">→</button>
+    </div>
+    <div class="month-grid">
+      <div class="day-label">E</div><div class="day-label">T</div><div class="day-label">K</div>
+      <div class="day-label">N</div><div class="day-label">R</div><div class="day-label">L</div>
+      <div class="day-label">P</div>
+    </div>
+    <div class="month-grid" id="cal-grid"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:11px;color:var(--muted)">
+      <span style="display:flex;align-items:center;gap:4px"><span style="width:12px;height:12px;border-radius:3px;background:var(--accent);display:inline-block"></span>Peavalu</span>
+      <span style="display:flex;align-items:center;gap:4px"><span style="width:12px;height:12px;border-radius:3px;background:var(--danger);display:inline-block"></span>Tugev (7+)</span>
+      <span style="display:flex;align-items:center;gap:4px"><span style="width:12px;height:12px;border-radius:3px;background:var(--ok);opacity:.5;display:inline-block"></span>Peavaluvaba</span>
+    </div>
+  </div>
+  <div id="cal-detail"></div>
+</div>
+
+<!-- ══════════════════════ SETTINGS PAGE ══════════════════════ -->
+<div id="page-settings" class="page">
+  <div class="page-header">Seaded</div>
+  <div class="card">
+    <div class="card-title">Eksport</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Laadi alla kõik andmed JSON formaadis — sobib arstile saatmiseks.</p>
+    <button class="btn btn-ghost export-btn" onclick="exportJSON()">⬇ Laadi alla JSON</button>
+    <button class="btn btn-ghost export-btn" style="margin-top:8px" onclick="exportCSV()">⬇ Laadi alla CSV</button>
+  </div>
+  <div class="card">
+    <div class="card-title">Andmed</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Kustuta kõik salvestatud kirjed. Seda ei saa tagasi võtta.</p>
+    <button class="btn btn-danger" onclick="clearAll()">🗑 Kustuta kõik andmed</button>
+  </div>
+  <div class="card">
+    <div class="card-title">Info</div>
+    <p style="font-size:13px;color:var(--muted)">Peavalu Päevik v1.0 · Kõik andmed salvestatakse ainult sellesse seadmesse. Rakendus töötab täielikult võrguühenduseta.</p>
+  </div>
+</div>
+
+<!-- ══════════════════════ MODAL ══════════════════════ -->
+<div id="modal-overlay">
+  <div id="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">Lisa kirje</div>
+      <button class="close-btn" onclick="closeModal()">×</button>
+    </div>
+
+    <!-- DATETIME -->
+    <div class="time-row">
+      <div class="form-group">
+        <label>Kuupäev</label>
+        <input type="date" id="f-date">
+      </div>
+      <div class="form-group">
+        <label>Algus</label>
+        <input type="time" id="f-start">
+      </div>
+    </div>
+
+    <!-- DURATION -->
+    <div class="form-group">
+      <label>Kestus (tundides, 0 = kestab)</label>
+      <input type="number" id="f-duration" min="0" max="168" step="0.5" placeholder="nt 3.5">
+    </div>
+
+    <!-- PAIN SCALE -->
+    <div class="form-group">
+      <label>Valu tugevus (1–10)</label>
+      <div class="pain-scale" id="pain-scale">
+        <button class="pain-btn" data-v="1" onclick="setPain(1)">1</button>
+        <button class="pain-btn" data-v="2" onclick="setPain(2)">2</button>
+        <button class="pain-btn" data-v="3" onclick="setPain(3)">3</button>
+        <button class="pain-btn" data-v="4" onclick="setPain(4)">4</button>
+        <button class="pain-btn" data-v="5" onclick="setPain(5)">5</button>
+        <button class="pain-btn" data-v="6" onclick="setPain(6)">6</button>
+        <button class="pain-btn" data-v="7" onclick="setPain(7)">7</button>
+        <button class="pain-btn" data-v="8" onclick="setPain(8)">8</button>
+        <button class="pain-btn" data-v="9" onclick="setPain(9)">9</button>
+        <button class="pain-btn" data-v="10" onclick="setPain(10)">10</button>
+      </div>
+    </div>
+
+    <!-- TYPE -->
+    <div class="form-group">
+      <label>Peavalu tüüp</label>
+      <select id="f-type">
+        <option value="">– vali –</option>
+        <option>Pinge-peavalu</option>
+        <option>Migreen</option>
+        <option>Klaster-peavalu</option>
+        <option>Sinusiit-peavalu</option>
+        <option>Hormoon-peavalu</option>
+        <option>Muu</option>
+      </select>
+    </div>
+
+    <!-- LOCATION -->
+    <div class="form-group">
+      <label>Asukoht peas</label>
+      <div class="region-labels" id="region-chips">
+        <span class="region-chip" data-r="Eesmine">Eesmine</span>
+        <span class="region-chip" data-r="Tagaosa">Tagaosa</span>
+        <span class="region-chip" data-r="Vasak">Vasak</span>
+        <span class="region-chip" data-r="Parem">Parem</span>
+        <span class="region-chip" data-r="Ülemine">Ülemine</span>
+        <span class="region-chip" data-r="Templid">Templid</span>
+        <span class="region-chip" data-r="Silmad">Silmad/orbiit</span>
+        <span class="region-chip" data-r="Kael">Kael/kukal</span>
+      </div>
+    </div>
+
+    <!-- QUALITY -->
+    <div class="form-group">
+      <label>Valu iseloom</label>
+      <div class="chip-grid" id="quality-chips">
+        <span class="chip" data-q="Pulseeriv">Pulseeriv</span>
+        <span class="chip" data-q="Tuim">Tuim</span>
+        <span class="chip" data-q="Pistav">Pistav</span>
+        <span class="chip" data-q="Surve">Surve</span>
+        <span class="chip" data-q="Põletav">Põletav</span>
+        <span class="chip" data-q="Rebestav">Rebestav</span>
+      </div>
+    </div>
+
+    <!-- SYMPTOMS -->
+    <div class="form-group">
+      <label>Sümptomid</label>
+      <div class="chip-grid" id="symptom-chips">
+        <span class="chip" data-s="Iiveldus">Iiveldus</span>
+        <span class="chip" data-s="Oksendamine">Oksendamine</span>
+        <span class="chip" data-s="Valgustundlikkus">Valgutundlikkus</span>
+        <span class="chip" data-s="Heli­tundlikkus">Helitundlikkus</span>
+        <span class="chip" data-s="Aura">Aura/nägemishäired</span>
+        <span class="chip" data-s="Pearinglus">Pearinglus</span>
+        <span class="chip" data-s="Suurenenud tundlikkus lõhnade suhtes">Lõhnatundlikkus</span>
+        <span class="chip" data-s="Näo tuimus/torkimine">Näo tuimus</span>
+        <span class="chip" data-s="Kaelavalulikkus">Kaelavalulikkus</span>
+        <span class="chip" data-s="Nägemiskaotus">Nägemiskaotus</span>
+        <span class="chip" data-s="Kontsentratsiooniraskused">Keskendumisr.</span>
+      </div>
+    </div>
+
+    <!-- TRIGGERS -->
+    <div class="form-group">
+      <label>Võimalikud päästikud</label>
+      <div class="chip-grid" id="trigger-chips">
+        <span class="chip" data-t="Stress">Stress</span>
+        <span class="chip" data-t="Unepuudus">Unepuudus</span>
+        <span class="chip" data-t="Liiga palju magamist">Liiga palju und</span>
+        <span class="chip" data-t="Dehüdratsioon">Dehüdratsioon</span>
+        <span class="chip" data-t="Vahele jäänud söögikord">Vahele jäänud söök</span>
+        <span class="chip" data-t="Alkohol">Alkohol</span>
+        <span class="chip" data-t="Kohv/kofeiini puudus">Kofeiini puudus</span>
+        <span class="chip" data-t="Ekraaniaeg">Liiga palju ekraani</span>
+        <span class="chip" data-t="Eredas valguses viibimine">Ere valgus</span>
+        <span class="chip" data-t="Vali müra">Vali müra</span>
+        <span class="chip" data-t="Füüsiline koormus">Füüsiline koormus</span>
+        <span class="chip" data-t="Ilmamuutus">Ilmamuutus</span>
+        <span class="chip" data-t="Hormonaalsed muutused">Hormonaalsed</span>
+        <span class="chip" data-t="Teatud toit">Teatud toit</span>
+        <span class="chip" data-t="Halts rüht">Halb rüht</span>
+        <span class="chip" data-t="Kaela/õla pinge">Kaela/õla pinge</span>
+        <span class="chip" data-t="Silmade väsimus">Silmade väsimus</span>
+      </div>
+    </div>
+
+    <!-- MEDICATION -->
+    <div class="form-group">
+      <label>Võetud ravim</label>
+      <select id="f-med">
+        <option value="">– ei võtnud –</option>
+        <option>Ibuprofeen</option>
+        <option>Paratsetamool</option>
+        <option>Aspiriin</option>
+        <option>Triptaan</option>
+        <option>Kombineeritud valuvaigisti</option>
+        <option>Muu retseptiravim</option>
+        <option>Muu käsimüügiravim</option>
+      </select>
+    </div>
+
+    <div class="form-group" id="relief-group">
+      <label>Ravimi leevendus</label>
+      <div class="chip-grid" id="relief-chips">
+        <span class="chip" data-rel="Täielik">Täielik</span>
+        <span class="chip" data-rel="Osaline">Osaline</span>
+        <span class="chip" data-rel="Minimaalne">Minimaalne</span>
+        <span class="chip" data-rel="Puudub">Ei aidanud</span>
+      </div>
+    </div>
+
+    <!-- LIFESTYLE -->
+    <div class="form-group">
+      <label>Uni eelmisel ööl (tundides)</label>
+      <input type="number" id="f-sleep" min="0" max="24" step="0.5" placeholder="nt 7">
+    </div>
+
+    <div class="form-group">
+      <label>Vee joomine täna (klaasides, u 250ml)</label>
+      <input type="number" id="f-water" min="0" max="30" placeholder="nt 6">
+    </div>
+
+    <!-- MENSTRUAL (optional, toggled) -->
+    <div class="toggle-row">
+      <span class="toggle-label">🔴 Menstruatsiooni päev</span>
+      <label class="switch"><input type="checkbox" id="f-menstr"><span class="slider"></span></label>
+    </div>
+
+    <!-- DISABILITY -->
+    <div class="form-group">
+      <label>Töövõime langus</label>
+      <select id="f-disability">
+        <option value="0">0 – Täiesti normaalne</option>
+        <option value="1">1 – Pisut häirib, saan hakkama</option>
+        <option value="2">2 – Raske töötada</option>
+        <option value="3">3 – Ei saanud hakkama, pidin puhkama</option>
+      </select>
+    </div>
+
+    <!-- NOTES -->
+    <div class="form-group">
+      <label>Märkused</label>
+      <textarea id="f-notes" placeholder="Muu info, mida soovid meeles pidada…"></textarea>
+    </div>
+
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-ghost" onclick="closeModal()" style="flex:1">Tühista</button>
+      <button class="btn btn-primary" onclick="saveEntry()" style="flex:2" id="save-btn">Salvesta</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────
+const STORE_KEY = 'headache_diary_v1';
+let entries = [];
+let editId = null;
+
+function load() {
+  try { entries = JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); } catch { entries = []; }
+}
+function save() { localStorage.setItem(STORE_KEY, JSON.stringify(entries)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+// ─── STATE ──────────────────────────────────────────────────────
+let selectedPain = 0;
+let selectedTriggers = new Set();
+let selectedSymptoms = new Set();
+let selectedRegions = new Set();
+let selectedQuality = new Set();
+let selectedRelief = '';
+let calYear, calMonth;
+
+// ─── NAV ────────────────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  document.getElementById('nav-' + id).classList.add('active');
+  document.getElementById('fab').style.display = id === 'log' ? 'flex' : 'none';
+  if (id === 'stats') renderStats();
+  if (id === 'calendar') renderCalendar();
+}
+
+// ─── MODAL ──────────────────────────────────────────────────────
+function openModal(id = null) {
+  editId = id;
+  const now = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  const todayStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+  const timeStr  = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+  // Reset
+  selectedPain = 0; selectedTriggers.clear(); selectedSymptoms.clear();
+  selectedRegions.clear(); selectedQuality.clear(); selectedRelief = '';
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.pain-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelectorAll('.region-chip').forEach(c => c.classList.remove('active'));
+
+  document.getElementById('f-date').value = todayStr;
+  document.getElementById('f-start').value = timeStr;
+  document.getElementById('f-duration').value = '';
+  document.getElementById('f-type').value = '';
+  document.getElementById('f-med').value = '';
+  document.getElementById('f-sleep').value = '';
+  document.getElementById('f-water').value = '';
+  document.getElementById('f-notes').value = '';
+  document.getElementById('f-menstr').checked = false;
+  document.getElementById('f-disability').value = '0';
+
+  if (id) {
+    const e = entries.find(x => x.id === id);
+    if (e) {
+      document.getElementById('modal-title').textContent = 'Muuda kirjet';
+      document.getElementById('save-btn').textContent = 'Uuenda';
+      document.getElementById('f-date').value = e.date;
+      document.getElementById('f-start').value = e.start || '';
+      document.getElementById('f-duration').value = e.duration || '';
+      document.getElementById('f-type').value = e.type || '';
+      document.getElementById('f-med').value = e.med || '';
+      document.getElementById('f-sleep').value = e.sleep || '';
+      document.getElementById('f-water').value = e.water || '';
+      document.getElementById('f-notes').value = e.notes || '';
+      document.getElementById('f-menstr').checked = !!e.menstr;
+      document.getElementById('f-disability').value = e.disability || '0';
+      setPain(e.pain || 0);
+      (e.triggers || []).forEach(t => { selectedTriggers.add(t); document.querySelector(`[data-t="${t}"]`)?.classList.add('active'); });
+      (e.symptoms || []).forEach(s => { selectedSymptoms.add(s); document.querySelector(`[data-s="${s}"]`)?.classList.add('active'); });
+      (e.regions || []).forEach(r => { selectedRegions.add(r); document.querySelector(`[data-r="${r}"]`)?.classList.add('active'); });
+      (e.quality || []).forEach(q => { selectedQuality.add(q); document.querySelector(`[data-q="${q}"]`)?.classList.add('active'); });
+      if (e.relief) { selectedRelief = e.relief; document.querySelector(`[data-rel="${e.relief}"]`)?.classList.add('active'); }
+    }
+  } else {
+    document.getElementById('modal-title').textContent = 'Lisa kirje';
+    document.getElementById('save-btn').textContent = 'Salvesta';
+  }
+
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
+
+// chip toggle helpers
+document.querySelectorAll('[data-t]').forEach(c => c.addEventListener('click', () => { c.classList.toggle('active'); selectedTriggers.has(c.dataset.t) ? selectedTriggers.delete(c.dataset.t) : selectedTriggers.add(c.dataset.t); }));
+document.querySelectorAll('[data-s]').forEach(c => c.addEventListener('click', () => { c.classList.toggle('active'); selectedSymptoms.has(c.dataset.s) ? selectedSymptoms.delete(c.dataset.s) : selectedSymptoms.add(c.dataset.s); }));
+document.querySelectorAll('[data-r]').forEach(c => c.addEventListener('click', () => { c.classList.toggle('active'); selectedRegions.has(c.dataset.r) ? selectedRegions.delete(c.dataset.r) : selectedRegions.add(c.dataset.r); }));
+document.querySelectorAll('[data-q]').forEach(c => c.addEventListener('click', () => { c.classList.toggle('active'); selectedQuality.has(c.dataset.q) ? selectedQuality.delete(c.dataset.q) : selectedQuality.add(c.dataset.q); }));
+document.querySelectorAll('[data-rel]').forEach(c => c.addEventListener('click', () => {
+  document.querySelectorAll('[data-rel]').forEach(x => x.classList.remove('active'));
+  c.classList.add('active'); selectedRelief = c.dataset.rel;
+}));
+
+function setPain(v) {
+  selectedPain = v;
+  document.querySelectorAll('.pain-btn').forEach(b => b.classList.toggle('selected', +b.dataset.v === v));
+}
+
+function saveEntry() {
+  const date = document.getElementById('f-date').value;
+  if (!date) { alert('Palun vali kuupäev.'); return; }
+  if (!selectedPain) { alert('Palun vali valu tugevus.'); return; }
+
+  const entry = {
+    id: editId || uid(),
+    date, pain: selectedPain,
+    start: document.getElementById('f-start').value,
+    duration: parseFloat(document.getElementById('f-duration').value) || 0,
+    type: document.getElementById('f-type').value,
+    regions: [...selectedRegions],
+    quality: [...selectedQuality],
+    symptoms: [...selectedSymptoms],
+    triggers: [...selectedTriggers],
+    med: document.getElementById('f-med').value,
+    relief: selectedRelief,
+    sleep: parseFloat(document.getElementById('f-sleep').value) || 0,
+    water: parseInt(document.getElementById('f-water').value) || 0,
+    menstr: document.getElementById('f-menstr').checked,
+    disability: parseInt(document.getElementById('f-disability').value) || 0,
+    notes: document.getElementById('f-notes').value.trim(),
+    ts: Date.now()
+  };
+
+  if (editId) {
+    const i = entries.findIndex(x => x.id === editId);
+    if (i >= 0) entries[i] = entry;
+  } else {
+    entries.unshift(entry);
+  }
+
+  save(); closeModal(); renderLog();
+}
+
+function deleteEntry(id) {
+  if (!confirm('Kustuta see kirje?')) return;
+  entries = entries.filter(e => e.id !== id);
+  save(); renderLog();
+}
+
+// ─── RENDER LOG ─────────────────────────────────────────────────
+function painColor(p) {
+  const colors = ['','#4ade80','#a3e635','#facc15','#fb923c','#f97066','#ef4444','#dc2626','#b91c1c','#991b1b','#7f1d1d'];
+  return colors[p] || '#888';
+}
+
+function renderLog() {
+  const list = document.getElementById('entries-list');
+  if (!entries.length) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-icon">🧠</div><div class="empty-text">Kirjeid pole veel.<br>Vajuta + et lisada esimene.</div></div>';
+    return;
+  }
+  const sorted = [...entries].sort((a,b) => (b.date+b.start).localeCompare(a.date+a.start));
+  list.innerHTML = sorted.map(e => {
+    const pc = painColor(e.pain);
+    const durStr = e.duration ? `${e.duration}h` : 'kestab';
+    const tags = [
+      ...( e.triggers.slice(0,3).map(t => `<span class="tag">⚡ ${t}</span>`) ),
+      ...( e.symptoms.slice(0,2).map(s => `<span class="tag">● ${s}</span>`) ),
+      e.med ? `<span class="tag">💊 ${e.med}${e.relief ? ' ('+e.relief+')' : ''}</span>` : ''
+    ].join('');
+    const disStr = ['','⚠️ Pisut häirib','⚠️ Raske töötada','🛑 Puhkama jäin'][e.disability] || '';
+    return `<div class="entry-card" style="border-left:4px solid ${pc}">
+      <div class="entry-meta">${fmtDate(e.date)} ${e.start || ''} ${e.duration ? '· '+durStr : ''} ${e.type ? '· '+e.type : ''} ${e.menstr ? '· 🔴' : ''}</div>
+      <div class="entry-row">
+        <span class="entry-pain" style="color:${pc}">${e.pain}</span>
+        <div>
+          <div class="entry-type">${e.regions.length ? e.regions.join(', ') : 'Asukoht täpsustamata'}</div>
+          ${e.quality.length ? `<div style="font-size:12px;color:var(--muted)">${e.quality.join(' · ')}</div>` : ''}
+        </div>
+      </div>
+      ${tags ? `<div class="entry-detail">${tags}</div>` : ''}
+      ${disStr ? `<div style="font-size:12px;margin-top:6px">${disStr}</div>` : ''}
+      ${e.sleep ? `<div style="font-size:12px;color:var(--muted);margin-top:4px">😴 Uni: ${e.sleep}h${e.water ? ' · 💧 Vesi: '+e.water+' kl' : ''}</div>` : ''}
+      ${e.notes ? `<div style="font-size:12px;color:var(--muted);margin-top:6px;font-style:italic">"${e.notes}"</div>` : ''}
+      <div class="entry-actions">
+        <button class="icon-btn" onclick="openModal('${e.id}')">✏️ Muuda</button>
+        <button class="icon-btn" style="color:var(--danger)" onclick="deleteEntry('${e.id}')">🗑</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function fmtDate(d) {
+  if (!d) return '';
+  const [y,m,day] = d.split('-');
+  const months = ['jaan','veebr','märts','apr','mai','juuni','juuli','aug','sept','okt','nov','dets'];
+  return `${parseInt(day)}. ${months[parseInt(m)-1]} ${y}`;
+}
+
+// ─── STATS ──────────────────────────────────────────────────────
+function renderStats() {
+  const now = new Date();
+  const thisMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  const monthEntries = entries.filter(e => e.date.startsWith(thisMonth));
+  const pains = entries.map(e => e.pain).filter(Boolean);
+  const avg = pains.length ? (pains.reduce((a,b)=>a+b,0)/pains.length).toFixed(1) : '–';
+  const max = pains.length ? Math.max(...pains) : '–';
+
+  document.getElementById('s-total').textContent = entries.length;
+  document.getElementById('s-month').textContent = monthEntries.length;
+  document.getElementById('s-avg').textContent = avg;
+  document.getElementById('s-max').textContent = max;
+
+  // Triggers freq
+  const tc = {}; entries.forEach(e => (e.triggers||[]).forEach(t => tc[t] = (tc[t]||0)+1));
+  const tsorted = Object.entries(tc).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  document.getElementById('trigger-stats').innerHTML = tsorted.length
+    ? tsorted.map(([t,n]) => `<span class="chip" style="cursor:default">⚡ ${t} <strong>${n}</strong></span>`).join('')
+    : '<span style="color:var(--muted);font-size:13px">Andmed puuduvad</span>';
+
+  // Symptoms freq
+  const sc = {}; entries.forEach(e => (e.symptoms||[]).forEach(s => sc[s] = (sc[s]||0)+1));
+  const ssorted = Object.entries(sc).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  document.getElementById('symptom-stats').innerHTML = ssorted.length
+    ? ssorted.map(([s,n]) => `<span class="chip" style="cursor:default">● ${s} <strong>${n}</strong></span>`).join('')
+    : '<span style="color:var(--muted);font-size:13px">Andmed puuduvad</span>';
+
+  // Med efficacy
+  const mc = {}; const mr = {};
+  entries.forEach(e => { if (e.med) { mc[e.med] = (mc[e.med]||0)+1; if (e.relief === 'Täielik' || e.relief === 'Osaline') mr[e.med] = (mr[e.med]||0)+1; }});
+  const medEl = document.getElementById('med-stats');
+  const meds = Object.entries(mc).sort((a,b)=>b[1]-a[1]);
+  medEl.innerHTML = meds.length
+    ? meds.map(([m,n]) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px">
+        <span>💊 ${m}</span>
+        <span style="color:var(--muted)">${n}x · ${mr[m]||0} leevendas</span>
+      </div>`).join('')
+    : '<span style="color:var(--muted);font-size:13px">Andmed puuduvad</span>';
+
+  // Mini chart - last 30 days
+  renderChart();
+}
+
+function renderChart() {
+  const canvas = document.getElementById('chart-canvas');
+  const ctx = canvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.offsetWidth || 300;
+  const H = 160;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.scale(dpr, dpr);
+
+  // last 30 days
+  const days = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const dayEntries = entries.filter(e => e.date === key);
+    const maxPain = dayEntries.length ? Math.max(...dayEntries.map(e => e.pain)) : 0;
+    days.push({ key, maxPain, label: d.getDate() });
+  }
+
+  const pad = { t: 10, r: 10, b: 24, l: 24 };
+  const cW = W - pad.l - pad.r;
+  const cH = H - pad.t - pad.b;
+
+  ctx.clearRect(0, 0, W, H);
+
+  // grid
+  ctx.strokeStyle = '#2e2e55'; ctx.lineWidth = 1;
+  for (let y = 0; y <= 10; y += 2) {
+    const py = pad.t + cH - (y / 10) * cH;
+    ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + cW, py); ctx.stroke();
+    ctx.fillStyle = '#8887a0'; ctx.font = '9px Inter,sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText(y, pad.l - 4, py + 3);
+  }
+
+  // bars
+  const bw = cW / 30 - 2;
+  days.forEach((d, i) => {
+    if (!d.maxPain) return;
+    const x = pad.l + (i / 30) * cW + 1;
+    const bh = (d.maxPain / 10) * cH;
+    const py = pad.t + cH - bh;
+    const grad = ctx.createLinearGradient(0, py, 0, py + bh);
+    const color = painColor(d.maxPain);
+    grad.addColorStop(0, color); grad.addColorStop(1, color + '55');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(x, py, Math.max(bw, 1), bh, [3,3,0,0]);
+    ctx.fill();
+  });
+
+  // labels every 5 days
+  ctx.fillStyle = '#8887a0'; ctx.font = '9px Inter,sans-serif'; ctx.textAlign = 'center';
+  days.forEach((d, i) => {
+    if (i % 5 === 0) {
+      const x = pad.l + (i / 30) * cW + bw/2;
+      ctx.fillText(d.label, x, H - 6);
+    }
+  });
+}
+
+// ─── CALENDAR ───────────────────────────────────────────────────
+function calMove(dir) {
+  calMonth += dir;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const now = new Date();
+  if (calYear === undefined) { calYear = now.getFullYear(); calMonth = now.getMonth(); }
+
+  const months = ['Jaanuar','Veebruar','Märts','Aprill','Mai','Juuni','Juuli','August','September','Oktoober','November','Detsember'];
+  document.getElementById('cal-title').textContent = `${months[calMonth]} ${calYear}`;
+
+  const firstDay = new Date(calYear, calMonth, 1);
+  const lastDay  = new Date(calYear, calMonth+1, 0);
+  const startDow = (firstDay.getDay() + 6) % 7; // Mon = 0
+  const daysInMonth = lastDay.getDate();
+
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+
+  // pad start
+  for (let i = 0; i < startDow; i++) {
+    const cell = document.createElement('div'); cell.className = 'day-cell'; cell.style.opacity = '0';
+    grid.appendChild(cell);
+  }
+
+  const pad = n => String(n).padStart(2,'0');
+  const monthStr = `${calYear}-${pad(calMonth+1)}`;
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${monthStr}-${pad(d)}`;
+    const dayEntries = entries.filter(e => e.date === dateStr);
+    const cell = document.createElement('div');
+    cell.className = 'day-cell';
+    cell.textContent = d;
+
+    const todayStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+    if (dateStr === todayStr) cell.classList.add('today');
+
+    if (dayEntries.length) {
+      const maxP = Math.max(...dayEntries.map(e => e.pain));
+      cell.classList.add(maxP >= 7 ? 'pain-high' : 'has-entry');
+      cell.style.cursor = 'pointer';
+      cell.addEventListener('click', () => showCalDetail(dateStr, dayEntries));
+    } else {
+      // only mark past days as headache-free
+      if (dateStr < todayStr) cell.classList.add('no-entry');
+    }
+    grid.appendChild(cell);
+  }
+
+  document.getElementById('cal-detail').innerHTML = '';
+}
+
+function showCalDetail(date, dayEntries) {
+  const el = document.getElementById('cal-detail');
+  el.innerHTML = `<div class="card" style="margin-top:12px">
+    <div class="card-title">${fmtDate(date)}</div>
+    ${dayEntries.map(e => `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
+      <span style="font-size:20px;font-weight:800;color:${painColor(e.pain)}">${e.pain}/10</span>
+      <span style="margin-left:8px;font-size:13px">${e.type || ''} ${e.start || ''}</span>
+      ${e.triggers.length ? `<div style="font-size:12px;color:var(--muted);margin-top:4px">⚡ ${e.triggers.join(', ')}</div>` : ''}
+      ${e.med ? `<div style="font-size:12px;color:var(--muted)">💊 ${e.med}</div>` : ''}
+    </div>`).join('')}
+  </div>`;
+}
+
+// ─── EXPORT ─────────────────────────────────────────────────────
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(entries, null, 2)], {type:'application/json'});
+  dl(blob, `peavalu_paevik_${today()}.json`);
+}
+
+function exportCSV() {
+  const cols = ['id','date','start','duration','pain','type','regions','quality','symptoms','triggers','med','relief','sleep','water','menstr','disability','notes'];
+  const rows = [cols.join(',')];
+  entries.forEach(e => {
+    rows.push(cols.map(c => {
+      const v = Array.isArray(e[c]) ? e[c].join(';') : (e[c] ?? '');
+      return `"${String(v).replace(/"/g,'""')}"`;
+    }).join(','));
+  });
+  const blob = new Blob([rows.join('\n')], {type:'text/csv'});
+  dl(blob, `peavalu_paevik_${today()}.csv`);
+}
+
+function dl(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = name; a.click();
+}
+
+function today() { return new Date().toISOString().slice(0,10); }
+
+function clearAll() {
+  if (!confirm('Kustuta KÕIK kirjed? Seda ei saa tagasi võtta!')) return;
+  entries = []; save(); renderLog();
+  alert('Kõik andmed kustutatud.');
+}
+
+// close overlay on bg click
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+});
+
+// ─── INIT ───────────────────────────────────────────────────────
+load();
+renderLog();
+</script>
+</body>
+</html>
