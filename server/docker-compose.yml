@@ -1,0 +1,13 @@
+services:
+  peavalu-sync:
+    build: .
+    container_name: peavalu-sync
+    restart: unless-stopped
+    # Kuula ainult localhostil — Tailscale serve proksib siia edasi.
+    ports:
+      - "127.0.0.1:8091:8091"
+    volumes:
+      - ./data:/data
+    environment:
+      - FAMILY_API_KEY=${FAMILY_API_KEY:?Sea FAMILY_API_KEY .env failis}
+      - ALLOWED_ORIGINS=https://hn-boop.github.io

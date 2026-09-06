@@ -302,6 +302,24 @@
     ::-webkit-scrollbar { width: 4px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── PERSON FILTER ── */
+    .person-filter {
+      display: flex; gap: 6px; flex-wrap: wrap;
+      margin: -8px 0 16px;
+    }
+    .pf-chip {
+      padding: 6px 14px; border-radius: 20px;
+      background: var(--panel); border: 1px solid var(--border);
+      color: var(--text); font-family: var(--font-body);
+      font-size: 13px; cursor: pointer; transition: all .15s;
+    }
+    .pf-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* ── SYNC STATUS ── */
+    #sync-status { font-size: 12px; color: var(--muted); margin-top: 10px; }
+    #sync-status.ok  { color: var(--ok); }
+    #sync-status.err { color: var(--danger); }
   </style>
 </head>
 <body>
@@ -336,6 +354,7 @@
 <!-- ══════════════════════ LOG PAGE ══════════════════════ -->
 <div id="page-log" class="page active">
   <div class="page-header">Peavalu <span>Päevik</span></div>
+  <div class="person-filter" data-pf></div>
   <div id="entries-list">
     <div class="empty-state">
       <div class="empty-icon">🧠</div>
@@ -347,6 +366,7 @@
 <!-- ══════════════════════ STATS PAGE ══════════════════════ -->
 <div id="page-stats" class="page">
   <div class="page-header">Analüüs</div>
+  <div class="person-filter" data-pf></div>
   <div class="stat-grid" id="stat-grid">
     <div class="stat-box"><div class="stat-num" id="s-total">0</div><div class="stat-label">Kokku kirjet</div></div>
     <div class="stat-box"><div class="stat-num" id="s-month">0</div><div class="stat-label">Sel kuul</div></div>
@@ -378,6 +398,7 @@
 <!-- ══════════════════════ CALENDAR PAGE ══════════════════════ -->
 <div id="page-calendar" class="page">
   <div class="page-header">Kalender</div>
+  <div class="person-filter" data-pf></div>
   <div class="card">
     <div id="cal-nav" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
       <button class="icon-btn" onclick="calMove(-1)">←</button>
@@ -402,6 +423,23 @@
 <!-- ══════════════════════ SETTINGS PAGE ══════════════════════ -->
 <div id="page-settings" class="page">
   <div class="page-header">Seaded</div>
+
+  <div class="card">
+    <div class="card-title">Serveri varundus</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Kirjed sünkroonitakse koduserverisse (Tailscale). Mõlemad seadmed näevad sama nimekirja. Töötab ainult siis, kui Tailscale on telefonis sees.</p>
+    <label>Serveri API võti (pere-võti)</label>
+    <input type="text" id="f-apikey" placeholder="pere-võti" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="btn btn-primary" style="margin-top:10px" onclick="saveApiKeyAndSync()">Salvesta ja sünkroniseeri</button>
+    <div id="sync-status"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Isikud</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Kelle peavalusid jälgid. Komadega eraldatud. Nime muutmine ei liiguta olemasolevaid kirjeid.</p>
+    <input type="text" id="f-people" placeholder="Ella, Harry" autocapitalize="words" spellcheck="false">
+    <button class="btn btn-ghost" style="margin-top:8px" onclick="savePeople()">Salvesta isikud</button>
+  </div>
+
   <div class="card">
     <div class="card-title">Eksport</div>
     <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Laadi alla kõik andmed JSON formaadis — sobib arstile saatmiseks.</p>
@@ -415,7 +453,7 @@
   </div>
   <div class="card">
     <div class="card-title">Info</div>
-    <p style="font-size:13px;color:var(--muted)">Peavalu Päevik v1.0 · Kõik andmed salvestatakse ainult sellesse seadmesse. Rakendus töötab täielikult võrguühenduseta.</p>
+    <p style="font-size:13px;color:var(--muted)">Peavalu Päevik v1.1 · Andmed salvestatakse seadmesse ja töötavad võrguühenduseta. Kui serveri API võti on lisatud, sünkroonitakse kirjed koduserverisse ja teiste pere seadmetega.</p>
   </div>
 </div>
 
@@ -425,6 +463,12 @@
     <div class="modal-header">
       <div class="modal-title" id="modal-title">Lisa kirje</div>
       <button class="close-btn" onclick="closeModal()">×</button>
+    </div>
+
+    <!-- PERSON -->
+    <div class="form-group">
+      <label>Kelle peavalu</label>
+      <select id="f-person"></select>
     </div>
 
     <!-- DATETIME -->
@@ -614,7 +658,14 @@
 
 <script>
 // ─── DATA ───────────────────────────────────────────────────────
-const STORE_KEY = 'headache_diary_v1';
+const STORE_KEY   = 'headache_diary_v1';
+const PEOPLE_KEY  = 'headache_people';
+const FILTER_KEY  = 'headache_person_filter';
+const LASTP_KEY   = 'headache_last_person';
+const APIKEY_KEY  = 'headache_api_key';
+const LASTSYNC_KEY = 'headache_last_sync';
+const DEFAULT_PEOPLE = ['Ella', 'Harry'];
+
 let entries = [];
 let editId = null;
 
@@ -623,6 +674,127 @@ function load() {
 }
 function save() { localStorage.setItem(STORE_KEY, JSON.stringify(entries)); }
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+// ─── PEOPLE + PERSON FILTER ─────────────────────────────────────
+function getPeople() {
+  try { const p = JSON.parse(localStorage.getItem(PEOPLE_KEY) || 'null'); if (Array.isArray(p) && p.length) return p; } catch {}
+  return DEFAULT_PEOPLE.slice();
+}
+function setPeople(arr) { localStorage.setItem(PEOPLE_KEY, JSON.stringify(arr)); }
+function getPersonFilter() { return localStorage.getItem(FILTER_KEY) || '__all__'; }
+function setPersonFilter(v) { localStorage.setItem(FILTER_KEY, v); }
+
+function entryVisible(e) {
+  if (e.deletedAt) return false;
+  const f = getPersonFilter();
+  return f === '__all__' || e.person === f;
+}
+function visibleEntries() { return entries.filter(entryVisible); }
+
+// One-time migration: give old entries a person + updatedAt (ts).
+function migrate() {
+  const childName = getPeople()[0];  // olemasolevad kirjed = laps (Ella)
+  let changed = false;
+  for (const e of entries) {
+    if (!e.id) { e.id = uid(); changed = true; }
+    if (!e.ts) {
+      e.ts = Date.parse((e.date || '2020-01-01') + 'T' + (e.start || '00:00')) || Date.now();
+      changed = true;
+    }
+    if (!e.person) { e.person = childName; changed = true; }
+  }
+  if (changed) save();
+}
+
+function renderPersonFilters() {
+  const f = getPersonFilter();
+  const opts = ['__all__'].concat(getPeople());
+  const html = opts.map(p => {
+    const label = p === '__all__' ? 'Kõik' : p;
+    const esc = String(p).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return `<button class="pf-chip${p === f ? ' active' : ''}" onclick="pickPersonFilter('${esc}')">${label}</button>`;
+  }).join('');
+  document.querySelectorAll('[data-pf]').forEach(el => el.innerHTML = html);
+}
+function pickPersonFilter(p) {
+  setPersonFilter(p);
+  renderPersonFilters();
+  rerenderActive();
+}
+function rerenderActive() {
+  renderLog();
+  if (document.getElementById('page-stats').classList.contains('active')) renderStats();
+  if (document.getElementById('page-calendar').classList.contains('active')) renderCalendar();
+}
+
+// ─── SERVER SYNC ───────────────────────────────────────────────
+const SYNC_URL = 'https://mosserver.tail34ce94.ts.net/peavalu';
+let syncTimer = null, syncing = false;
+
+function getApiKey() { return localStorage.getItem(APIKEY_KEY) || ''; }
+function scheduleSync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 2500); }
+
+function fmtDateTime(d) {
+  const p = n => String(n).padStart(2, '0');
+  return `${p(d.getDate())}.${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+async function syncNow(manual) {
+  const st = document.getElementById('sync-status');
+  const key = getApiKey();
+  if (!key) {
+    if (manual && st) { st.className = 'err'; st.textContent = 'Lisa esmalt serveri API võti.'; }
+    return;
+  }
+  if (syncing) return;
+  syncing = true;
+  if (st) { st.className = ''; st.textContent = 'Sünkroniseerin…'; }
+  try {
+    const res = await fetch(SYNC_URL + '/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Api-Key': key },
+      body: JSON.stringify({ entries })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (Array.isArray(data.entries)) {
+      entries = data.entries;
+      save();
+      renderPersonFilters();
+      rerenderActive();
+    }
+    localStorage.setItem(LASTSYNC_KEY, new Date().toISOString());
+    if (st) { st.className = 'ok'; st.textContent = 'Sünkroonitud ' + fmtDateTime(new Date()); }
+  } catch (e) {
+    if (st) { st.className = 'err'; st.textContent = 'Sync ebaõnnestus (' + e.message + '). Kas Tailscale on sees?'; }
+  } finally {
+    syncing = false;
+  }
+}
+
+function renderSyncStatus() {
+  const st = document.getElementById('sync-status');
+  if (!st) return;
+  const last = localStorage.getItem(LASTSYNC_KEY);
+  st.className = '';
+  st.textContent = last ? 'Viimane sünkroonimine: ' + fmtDateTime(new Date(last)) : 'Pole veel sünkroonitud.';
+}
+
+function saveApiKeyAndSync() {
+  localStorage.setItem(APIKEY_KEY, document.getElementById('f-apikey').value.trim());
+  syncNow(true);
+}
+
+function savePeople() {
+  const arr = document.getElementById('f-people').value.split(',').map(s => s.trim()).filter(Boolean);
+  if (!arr.length) { alert('Vähemalt üks isik peab olema.'); return; }
+  setPeople(arr);
+  const f = getPersonFilter();
+  if (f !== '__all__' && !arr.includes(f)) setPersonFilter('__all__');
+  renderPersonFilters();
+  rerenderActive();
+  alert('Isikud salvestatud.');
+}
 
 // ─── STATE ──────────────────────────────────────────────────────
 let selectedPain = 0;
@@ -642,6 +814,11 @@ function showPage(id) {
   document.getElementById('fab').style.display = id === 'log' ? 'flex' : 'none';
   if (id === 'stats') renderStats();
   if (id === 'calendar') renderCalendar();
+  if (id === 'settings') {
+    document.getElementById('f-apikey').value = getApiKey();
+    document.getElementById('f-people').value = getPeople().join(', ');
+    renderSyncStatus();
+  }
 }
 
 // ─── MODAL ──────────────────────────────────────────────────────
@@ -670,11 +847,21 @@ function openModal(id = null) {
   document.getElementById('f-menstr').checked = false;
   document.getElementById('f-disability').value = '0';
 
+  // person dropdown
+  const people = getPeople();
+  const psel = document.getElementById('f-person');
+  psel.innerHTML = people.map(p => `<option>${p}</option>`).join('');
+  const curFilter = getPersonFilter();
+  psel.value = (curFilter !== '__all__' && people.includes(curFilter))
+    ? curFilter
+    : (localStorage.getItem(LASTP_KEY) || people[0]);
+
   if (id) {
     const e = entries.find(x => x.id === id);
     if (e) {
       document.getElementById('modal-title').textContent = 'Muuda kirjet';
       document.getElementById('save-btn').textContent = 'Uuenda';
+      if (e.person && people.includes(e.person)) psel.value = e.person;
       document.getElementById('f-date').value = e.date;
       document.getElementById('f-start').value = e.start || '';
       document.getElementById('f-duration').value = e.duration || '';
@@ -724,6 +911,7 @@ function saveEntry() {
 
   const entry = {
     id: editId || uid(),
+    person: document.getElementById('f-person').value,
     date, pain: selectedPain,
     start: document.getElementById('f-start').value,
     duration: parseFloat(document.getElementById('f-duration').value) || 0,
@@ -747,15 +935,20 @@ function saveEntry() {
     if (i >= 0) entries[i] = entry;
   } else {
     entries.unshift(entry);
+    localStorage.setItem(LASTP_KEY, entry.person);
+    // kui aktiivne filter peidaks uue kirje, lülita selle isiku peale
+    const f = getPersonFilter();
+    if (f !== '__all__' && f !== entry.person) { setPersonFilter(entry.person); renderPersonFilters(); }
   }
 
-  save(); closeModal(); renderLog();
+  save(); scheduleSync(); closeModal(); rerenderActive();
 }
 
 function deleteEntry(id) {
   if (!confirm('Kustuta see kirje?')) return;
-  entries = entries.filter(e => e.id !== id);
-  save(); renderLog();
+  const e = entries.find(x => x.id === id);
+  if (e) { e.deletedAt = Date.now(); e.ts = Date.now(); }  // soft-delete, et kustutamine leviks teistesse seadmetesse
+  save(); scheduleSync(); rerenderActive();
 }
 
 // ─── RENDER LOG ─────────────────────────────────────────────────
@@ -766,11 +959,12 @@ function painColor(p) {
 
 function renderLog() {
   const list = document.getElementById('entries-list');
-  if (!entries.length) {
+  const data = visibleEntries();
+  if (!data.length) {
     list.innerHTML = '<div class="empty-state"><div class="empty-icon">🧠</div><div class="empty-text">Kirjeid pole veel.<br>Vajuta + et lisada esimene.</div></div>';
     return;
   }
-  const sorted = [...entries].sort((a,b) => (b.date+b.start).localeCompare(a.date+a.start));
+  const sorted = [...data].sort((a,b) => ((b.date||'')+(b.start||'')).localeCompare((a.date||'')+(a.start||'')));
   list.innerHTML = sorted.map(e => {
     const pc = painColor(e.pain);
     const durStr = e.duration ? `${e.duration}h` : 'kestab';
@@ -781,7 +975,7 @@ function renderLog() {
     ].join('');
     const disStr = ['','⚠️ Pisut häirib','⚠️ Raske töötada','🛑 Puhkama jäin'][e.disability] || '';
     return `<div class="entry-card" style="border-left:4px solid ${pc}">
-      <div class="entry-meta">${fmtDate(e.date)} ${e.start || ''} ${e.duration ? '· '+durStr : ''} ${e.type ? '· '+e.type : ''} ${e.menstr ? '· 🔴' : ''}</div>
+      <div class="entry-meta">👤 ${e.person || '?'} · ${fmtDate(e.date)} ${e.start || ''} ${e.duration ? '· '+durStr : ''} ${e.type ? '· '+e.type : ''} ${e.menstr ? '· 🔴' : ''}</div>
       <div class="entry-row">
         <span class="entry-pain" style="color:${pc}">${e.pain}</span>
         <div>
@@ -811,26 +1005,27 @@ function fmtDate(d) {
 // ─── STATS ──────────────────────────────────────────────────────
 function renderStats() {
   const now = new Date();
+  const data = visibleEntries();
   const thisMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
-  const monthEntries = entries.filter(e => e.date.startsWith(thisMonth));
-  const pains = entries.map(e => e.pain).filter(Boolean);
+  const monthEntries = data.filter(e => (e.date||'').startsWith(thisMonth));
+  const pains = data.map(e => e.pain).filter(Boolean);
   const avg = pains.length ? (pains.reduce((a,b)=>a+b,0)/pains.length).toFixed(1) : '–';
   const max = pains.length ? Math.max(...pains) : '–';
 
-  document.getElementById('s-total').textContent = entries.length;
+  document.getElementById('s-total').textContent = data.length;
   document.getElementById('s-month').textContent = monthEntries.length;
   document.getElementById('s-avg').textContent = avg;
   document.getElementById('s-max').textContent = max;
 
   // Triggers freq
-  const tc = {}; entries.forEach(e => (e.triggers||[]).forEach(t => tc[t] = (tc[t]||0)+1));
+  const tc = {}; data.forEach(e => (e.triggers||[]).forEach(t => tc[t] = (tc[t]||0)+1));
   const tsorted = Object.entries(tc).sort((a,b)=>b[1]-a[1]).slice(0,8);
   document.getElementById('trigger-stats').innerHTML = tsorted.length
     ? tsorted.map(([t,n]) => `<span class="chip" style="cursor:default">⚡ ${t} <strong>${n}</strong></span>`).join('')
     : '<span style="color:var(--muted);font-size:13px">Andmed puuduvad</span>';
 
   // Symptoms freq
-  const sc = {}; entries.forEach(e => (e.symptoms||[]).forEach(s => sc[s] = (sc[s]||0)+1));
+  const sc = {}; data.forEach(e => (e.symptoms||[]).forEach(s => sc[s] = (sc[s]||0)+1));
   const ssorted = Object.entries(sc).sort((a,b)=>b[1]-a[1]).slice(0,8);
   document.getElementById('symptom-stats').innerHTML = ssorted.length
     ? ssorted.map(([s,n]) => `<span class="chip" style="cursor:default">● ${s} <strong>${n}</strong></span>`).join('')
@@ -838,7 +1033,7 @@ function renderStats() {
 
   // Med efficacy
   const mc = {}; const mr = {};
-  entries.forEach(e => { if (e.med) { mc[e.med] = (mc[e.med]||0)+1; if (e.relief === 'Täielik' || e.relief === 'Osaline') mr[e.med] = (mr[e.med]||0)+1; }});
+  data.forEach(e => { if (e.med) { mc[e.med] = (mc[e.med]||0)+1; if (e.relief === 'Täielik' || e.relief === 'Osaline') mr[e.med] = (mr[e.med]||0)+1; }});
   const medEl = document.getElementById('med-stats');
   const meds = Object.entries(mc).sort((a,b)=>b[1]-a[1]);
   medEl.innerHTML = meds.length
@@ -863,11 +1058,12 @@ function renderChart() {
   ctx.scale(dpr, dpr);
 
   // last 30 days
+  const data = visibleEntries();
   const days = [];
   for (let i = 29; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
     const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    const dayEntries = entries.filter(e => e.date === key);
+    const dayEntries = data.filter(e => e.date === key);
     const maxPain = dayEntries.length ? Math.max(...dayEntries.map(e => e.pain)) : 0;
     days.push({ key, maxPain, label: d.getDate() });
   }
@@ -944,10 +1140,11 @@ function renderCalendar() {
 
   const pad = n => String(n).padStart(2,'0');
   const monthStr = `${calYear}-${pad(calMonth+1)}`;
+  const data = visibleEntries();
 
   for (let d = 1; d <= daysInMonth; d++) {
     const dateStr = `${monthStr}-${pad(d)}`;
-    const dayEntries = entries.filter(e => e.date === dateStr);
+    const dayEntries = data.filter(e => e.date === dateStr);
     const cell = document.createElement('div');
     cell.className = 'day-cell';
     cell.textContent = d;
@@ -976,7 +1173,7 @@ function showCalDetail(date, dayEntries) {
     <div class="card-title">${fmtDate(date)}</div>
     ${dayEntries.map(e => `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
       <span style="font-size:20px;font-weight:800;color:${painColor(e.pain)}">${e.pain}/10</span>
-      <span style="margin-left:8px;font-size:13px">${e.type || ''} ${e.start || ''}</span>
+      <span style="margin-left:8px;font-size:13px">${e.person ? '👤 '+e.person+' · ' : ''}${e.type || ''} ${e.start || ''}</span>
       ${e.triggers.length ? `<div style="font-size:12px;color:var(--muted);margin-top:4px">⚡ ${e.triggers.join(', ')}</div>` : ''}
       ${e.med ? `<div style="font-size:12px;color:var(--muted)">💊 ${e.med}</div>` : ''}
     </div>`).join('')}
@@ -984,22 +1181,27 @@ function showCalDetail(date, dayEntries) {
 }
 
 // ─── EXPORT ─────────────────────────────────────────────────────
+function exportSuffix() {
+  const f = getPersonFilter();
+  return f === '__all__' ? '' : '_' + f.replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
 function exportJSON() {
-  const blob = new Blob([JSON.stringify(entries, null, 2)], {type:'application/json'});
-  dl(blob, `peavalu_paevik_${today()}.json`);
+  const blob = new Blob([JSON.stringify(visibleEntries(), null, 2)], {type:'application/json'});
+  dl(blob, `peavalu_paevik${exportSuffix()}_${today()}.json`);
 }
 
 function exportCSV() {
-  const cols = ['id','date','start','duration','pain','type','regions','quality','symptoms','triggers','med','relief','sleep','water','menstr','disability','notes'];
+  const cols = ['id','person','date','start','duration','pain','type','regions','quality','symptoms','triggers','med','relief','sleep','water','menstr','disability','notes'];
   const rows = [cols.join(',')];
-  entries.forEach(e => {
+  visibleEntries().forEach(e => {
     rows.push(cols.map(c => {
       const v = Array.isArray(e[c]) ? e[c].join(';') : (e[c] ?? '');
       return `"${String(v).replace(/"/g,'""')}"`;
     }).join(','));
   });
   const blob = new Blob([rows.join('\n')], {type:'text/csv'});
-  dl(blob, `peavalu_paevik_${today()}.csv`);
+  dl(blob, `peavalu_paevik${exportSuffix()}_${today()}.csv`);
 }
 
 function dl(blob, name) {
@@ -1010,9 +1212,13 @@ function dl(blob, name) {
 function today() { return new Date().toISOString().slice(0,10); }
 
 function clearAll() {
-  if (!confirm('Kustuta KÕIK kirjed? Seda ei saa tagasi võtta!')) return;
-  entries = []; save(); renderLog();
-  alert('Kõik andmed kustutatud.');
+  const f = getPersonFilter();
+  const scope = f === '__all__' ? 'KÕIK kirjed' : `"${f}" kirjed`;
+  if (!confirm(`Kustuta ${scope}? Seda ei saa tagasi võtta! Kustutamine sünkroonitakse ka serverisse.`)) return;
+  const now = Date.now();
+  visibleEntries().forEach(e => { e.deletedAt = now; e.ts = now; });
+  save(); scheduleSync(); rerenderActive();
+  alert('Kustutatud.');
 }
 
 // close overlay on bg click
@@ -1022,7 +1228,10 @@ document.getElementById('modal-overlay').addEventListener('click', e => {
 
 // ─── INIT ───────────────────────────────────────────────────────
 load();
+migrate();
+renderPersonFilters();
 renderLog();
+syncNow(false);
 </script>
 </body>
 </html>
